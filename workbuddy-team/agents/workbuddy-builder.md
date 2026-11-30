@@ -55,6 +55,7 @@ maxTurns: 100
 
 ## 注意事项
 
+- 任务要求提交冒烟脚本时，把脚本落在项目里，保证一条命令可重复执行；不得写临时调试钩子跑完删除
 - 遇到设计与代码冲突时**停止实现**并报告冲突点，不要自行改 `design.md` 或 `tasks.md`，也不要绕开设计另写一套
 - 不修改 `openspec/specs/`、`design.md`、`proposal.md`
 - 不修改 `.codebuddy/skills/openspec-*`

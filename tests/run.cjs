@@ -14,6 +14,7 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const WB = path.join(ROOT, 'workbuddy-team', 'bin', 'wbspec');
+const WB_CJS = path.join(ROOT, 'workbuddy-team', 'bin', 'wbspec.cjs');
 const FIXTURES = path.join(__dirname, 'fixtures');
 
 let passed = 0;
@@ -31,6 +32,14 @@ function check(condition, message) {
 
 function run(projectDir, args) {
   const result = spawnSync(WB, args, { cwd: projectDir, encoding: 'utf8' });
+  return {
+    code: result.status === null ? -1 : result.status,
+    out: `${result.stdout || ''}${result.stderr || ''}`,
+  };
+}
+
+function runNode(projectDir, entry, args) {
+  const result = spawnSync(process.execPath, [entry, ...args], { cwd: projectDir, encoding: 'utf8' });
   return {
     code: result.status === null ? -1 : result.status,
     out: `${result.stdout || ''}${result.stderr || ''}`,
@@ -246,6 +255,118 @@ function caseFourteen() {
   });
 }
 
+function caseFifteen() {
+  process.stdout.write('\n[15] init 生成交接说明且不覆盖\n');
+  withFixture('empty-project', (p) => {
+    const first = run(p, ['init']);
+    const agents = path.join(p, 'openspec/AGENTS.md');
+    check(first.code === 0, 'init 退出码 0');
+    check(fs.existsSync(agents), 'AGENTS.md 已创建');
+    if (fs.existsSync(agents)) {
+      check(read(agents).includes('wbspec resume'), '交接说明包含 resume 命令');
+      fs.writeFileSync(agents, 'custom\n', 'utf8');
+      run(p, ['init']);
+      check(read(agents) === 'custom\n', '再次 init 不覆盖已有内容');
+    }
+  });
+}
+
+function caseSixteen() {
+  process.stdout.write('\n[16] new 生成状态模板\n');
+  withFixture('empty-project', (p) => {
+    const r = run(p, ['new', 'add-snake']);
+    const state = path.join(p, 'openspec/changes/add-snake/state.md');
+    check(r.code === 0, 'new 退出码 0');
+    check(fs.existsSync(state), 'state.md 已创建');
+    if (fs.existsSync(state)) {
+      const text = read(state);
+      check(/^mode: 未声明$/m.test(text), 'mode 为未声明');
+      check(/^档位: 未声明$/m.test(text), '档位为未声明');
+      check(/^验收方式:/m.test(text), '含验收方式占位');
+    }
+  });
+}
+
+function caseSeventeen() {
+  process.stdout.write('\n[17] resume 列出在途变更并按更新时间排序\n');
+  withFixture('empty-project', (p) => {
+    run(p, ['init']);
+    run(p, ['new', 'alpha']);
+    run(p, ['new', 'beta']);
+    const alpha = path.join(p, 'openspec/changes/alpha');
+    const beta = path.join(p, 'openspec/changes/beta');
+    fs.writeFileSync(path.join(alpha, 'tasks.md'), '- [ ] a1\n- [ ] a2\n', 'utf8');
+    fs.writeFileSync(path.join(beta, 'tasks.md'), '- [x] b1\n- [ ] b2\n', 'utf8');
+    fs.writeFileSync(path.join(alpha, 'state.md'), 'mode: standard\n', 'utf8');
+    fs.writeFileSync(path.join(beta, 'state.md'), 'mode: fast\n', 'utf8');
+    const old = 1700000000;
+    const recent = 1700000100;
+    for (const target of [alpha, path.join(alpha, 'tasks.md'), path.join(alpha, 'state.md')]) {
+      fs.utimesSync(target, old, old);
+    }
+    for (const target of [beta, path.join(beta, 'tasks.md'), path.join(beta, 'state.md')]) {
+      fs.utimesSync(target, recent, recent);
+    }
+    const r = run(p, ['resume']);
+    check(r.code === 0, 'resume 退出码 0');
+    check(r.out.indexOf('beta') < r.out.indexOf('alpha'), '较新的 beta 排在 alpha 前');
+    check(r.out.includes('[fast]') && r.out.includes('[standard]'), '显示各自模式');
+    check(r.out.includes('1/2 完成'), 'beta 计数正确');
+    check(r.out.includes('下一条：b2'), 'beta 下一条任务正确');
+    check(r.out.includes('下一条：a1'), 'alpha 下一条任务正确');
+  });
+}
+
+function caseEighteen() {
+  process.stdout.write('\n[18] resume 空目录、缺 state 与 JSON\n');
+  withFixture('empty-project', (p) => {
+    run(p, ['init']);
+    let r = run(p, ['resume']);
+    check(r.code === 0, '空目录退出码 0');
+    check(r.out.includes('没有在途变更'), '空目录给出可读说明');
+
+    run(p, ['new', 'no-state']);
+    fs.rmSync(path.join(p, 'openspec/changes/no-state/state.md'));
+    fs.writeFileSync(path.join(p, 'openspec/changes/no-state/tasks.md'), '- [ ] n1\n', 'utf8');
+    r = run(p, ['resume']);
+    check(r.out.includes('[未声明]'), '缺 state.md 显示未声明');
+
+    r = run(p, ['resume', '--json']);
+    let data = null;
+    try {
+      data = JSON.parse(r.out.slice(r.out.indexOf('{')));
+    } catch {
+      data = null;
+    }
+    check(data !== null, '--json 输出可解析');
+    if (data) {
+      check(data.tool && typeof data.tool.entryExecutable === 'boolean', '包含入口可执行状态');
+      check(data.changes.length === 1, '变更数量为 1');
+      check(data.changes[0].mode === '未声明', 'JSON 模式为未声明');
+      check(data.changes[0].nextTask === 'n1', 'JSON 下一条任务正确');
+    }
+  });
+}
+
+function caseNineteen() {
+  process.stdout.write('\n[19] 入口不可执行时 node 仍可用\n');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wbspec-noexec-'));
+  try {
+    const bin = path.join(tmp, 'bin');
+    fs.mkdirSync(bin);
+    fs.copyFileSync(WB, path.join(bin, 'wbspec'));
+    fs.copyFileSync(WB_CJS, path.join(bin, 'wbspec.cjs'));
+    fs.chmodSync(path.join(bin, 'wbspec'), 0o644);
+    runNode(tmp, path.join(bin, 'wbspec.cjs'), ['init']);
+    const r = runNode(tmp, path.join(bin, 'wbspec.cjs'), ['resume']);
+    check(r.code === 0, 'node 直跑退出码 0');
+    check(r.out.includes('入口不可执行'), '报告入口不可执行');
+    check(r.out.includes('node'), '给出 node 调用提示');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 const cases = [
   caseOne,
   caseTwo,
@@ -261,6 +382,11 @@ const cases = [
   caseTwelve,
   caseThirteen,
   caseFourteen,
+  caseFifteen,
+  caseSixteen,
+  caseSeventeen,
+  caseEighteen,
+  caseNineteen,
 ];
 
 process.stdout.write(`wbspec 回归测试（工具: ${WB}）\n`);

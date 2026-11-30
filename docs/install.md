@@ -45,8 +45,9 @@ tests/                                   回归测试与夹具（不随包分发
 
 | 命令 | 作用 | 失败行为 |
 |---|---|---|
-| `wbspec init` | 建 `specs/`、`changes/`、`changes/archive/` | 已存在则跳过，退出码 0 |
-| `wbspec new <name>` | 建变更目录与两行 `.openspec.yaml` | 重名退出码 1，不覆盖 |
+| `wbspec init` | 建 `specs/`、`changes/`、`changes/archive/`，生成 `AGENTS.md` | 已存在则跳过；`AGENTS.md` 不覆盖，退出码 0 |
+| `wbspec new <name>` | 建变更目录、两行 `.openspec.yaml` 与 `state.md` 模板 | 重名退出码 1，不覆盖 |
+| `wbspec resume [--json]` | 在途变更、模式、完成数、下一条任务、入口是否可执行 | 空目录退出码 0；缺 `state.md` 显示未声明 |
 | `wbspec status <name> --json` | 产物状态 + 任务计数 | 目录不存在退出码 1 |
 | `wbspec validate <name>` | 结构校验，一次列全问题 | 有问题退出码 1，不改文件 |
 | `wbspec archive <name>` | 校验 → 备份 → 合并 → 对账单 → 移动 | 任一步失败即中止，零改动 |
@@ -65,7 +66,7 @@ tests/                                   回归测试与夹具（不随包分发
 node tests/run.cjs
 ```
 
-14 个用例、57 条断言，覆盖：初始化幂等、状态计数、新建能力归档、缺 Purpose 中止、ADDED / MODIFIED / REMOVED 三种合并、对不上号中止、RENAMED 拒绝、重名拒绝、任务格式校验、依赖白名单、`--skip-specs`。
+19 个用例、83 条断言，覆盖：初始化幂等、`AGENTS.md` 不覆盖、`state.md` 模板、`resume` 排序与 JSON、入口不可执行时 `node` 兜底、状态计数、新建能力归档、缺 Purpose 中止、ADDED / MODIFIED / REMOVED 三种合并、对不上号中止、RENAMED 拒绝、重名拒绝、任务格式校验、依赖白名单、`--skip-specs`。
 
 其中三个中止类用例做「执行前后 sha256 比对」，确保"中止 = 零改动"不是口头承诺。
 
@@ -75,7 +76,7 @@ node tests/run.cjs
 python3 scripts/validate_expert.py
 ```
 
-覆盖规范 10.1 的全部一致性约束与 10.2 的清单项，当前 170 项全部通过，包括：`agentName` / 文件名 / frontmatter / `settings.json` 四方一致、头像尺寸与体积、Agent MD 不含 `tools` 字段、`displayDescription.zh` 长度、主理人含「团队协作机制（铁律）」、协议资产完整、包内无 `vendor/`。
+覆盖规范 10.1 的全部一致性约束与 10.2 的清单项，当前 188 项全部通过，包括：`agentName` / 文件名 / frontmatter / `settings.json` 四方一致、头像尺寸与体积、Agent MD 不含 `tools` 字段、`displayDescription.zh` 长度、主理人含「团队协作机制（铁律）」与 `resume` 阶梯、验官支持 `通过（含待人工确认）`、协议资产完整、包内无 `vendor/`。
 
 ## 打包
 
@@ -100,10 +101,14 @@ zip -r dist/workbuddy-dev-team.zip workbuddy-team -x "*.DS_Store"
 
 ## 降级路径
 
-唯一外部依赖是 Node.js >= 18。若环境没有 Node：
+唯一外部依赖是 Node.js >= 18。内置市场安装链路可能丢掉 `bin/wbspec` 的执行位，因此不要假设它能直接运行。按阶梯调用：
 
-1. `wbspec` 以退出码 127 结束，并提示按 `references/protocol/protocol.md` 第七节执行。
-2. 手工完成建目录、写产物、校验、归档；**归档前备份与合并后对账单不可省略**。
+1. `wbspec --version`
+2. `sh <pkg>/bin/wbspec --version`
+3. `node <pkg>/bin/wbspec.cjs --version`
+4. 三种都失败才声明降级：按 `references/protocol/protocol.md` 第七节手工执行，并在 `state.md` 记录 `mode: degraded`。
+
+手工完成建目录、写产物、校验、归档时，**归档前备份与合并后对账单不可省略**。
 
 已实测：无 Node 时工具给出明确提示；手工归档能正常产出 `.bak` 与对账单。
 

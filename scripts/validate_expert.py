@@ -133,11 +133,33 @@ for p in all_md:
         v = fm.get(f)
         check(isinstance(v, dict) and bool(v.get("en")) and bool(v.get("zh")), f"{base} {f} 中英文齐全")
 
+# 成员正文：冒烟与验收硬规则
+arch_body = open(os.path.join(ROOT, "agents", "workbuddy-architect.md"), encoding="utf-8").read()
+check("提交冒烟脚本" in arch_body, "蓝图要求提交冒烟脚本任务")
+builder_body = open(os.path.join(ROOT, "agents", "workbuddy-builder.md"), encoding="utf-8").read()
+check("临时调试钩子" in builder_body, "锻工禁止用临时调试钩子充当证据")
+checker_body = open(os.path.join(ROOT, "agents", "workbuddy-checker.md"), encoding="utf-8").read()
+check("通过（含待人工确认）" in checker_body, "验官支持待人工确认结论")
+check("冒烟" in checker_body, "验官执行冒烟脚本")
+check("待人工确认" in checker_body, "验官输出待人工确认清单")
+
+skill_text = open(
+    os.path.join(ROOT, "skills", "workbuddy-spec-pipeline", "SKILL.md"), encoding="utf-8"
+).read()
+for phrase in ("wbspec resume", "通过（含待人工确认）", "mode: degraded"):
+    check(phrase in skill_text, f"SKILL 包含 {phrase}")
+
 # 主理人正文：列出成员 + 铁律
 for mid in [agentName] + member_ids:
     check(mid in body_lead, f"主理人正文提及成员 {mid}")
 check("团队协作机制（铁律）" in body_lead, "主理人含「团队协作机制（铁律）」章节")
 check("严禁行为" in body_lead, "主理人含「严禁行为」")
+
+# 主理人正文：模式、恢复与验收规则
+for phrase in ("wbspec resume", "bin/wbspec.cjs", "mode: fast", "state.md", "通过（含待人工确认）"):
+    check(phrase in body_lead, f"主理人正文包含 {phrase}")
+check("不得自行批准" in body_lead or "闸门必须停" in body_lead, "主理人正文保留闸门必须停")
+check("不得跳过锻工与验官" in body_lead or "不得跳过锻工或验官" in body_lead, "主理人正文禁止跳过锻工或验官")
 
 # 自建工具
 wrapper = os.path.join(ROOT, "bin", "wbspec")
@@ -151,6 +173,9 @@ if os.path.isfile(impl):
     mods = set(__import__("re").findall(r"require\(['\"]([^'\"]+)['\"]\)", src))
     allowed = {"fs", "path", "crypto", "os", "child_process"}
     check(mods and mods.issubset(allowed), f"wbspec 仅依赖 Node 内置模块: {sorted(mods)}")
+    check("resume" in src, "wbspec 实现包含 resume 命令")
+    check("AGENTS.md" in src, "wbspec init 生成 AGENTS.md")
+    check("state.md" in src, "wbspec new 生成 state.md")
 
 # 协议资产
 proto = os.path.join(ROOT, "skills", "workbuddy-spec-pipeline", "references", "protocol")

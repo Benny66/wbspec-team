@@ -37,7 +37,9 @@
     └─ 归档   需求沉淀成长期文档
 ```
 
-改动规模分三档：S（单文件/单接口/单按钮，场景 ≤20、任务 ≤12、实现 ≤2 批）、M（单端多文件，场景 ≤40、任务 ≤24）、L（跨端/跨模块，超限须说明理由）。小改动不再套大流程。
+改动规模分三档：S（单文件或同一页面的 ≤3 个文件/单接口/单按钮，场景 ≤20、任务 ≤12、实现 ≤2 批）、M（单端多文件，场景 ≤40、任务 ≤24）、L（跨端/跨模块，超限须说明理由）。小改动不再套大流程。
+
+S 级若文件 ≤3、无数据结构/迁移、无鉴权、任务 ≤6，走 `fast` 快车道：不派探路与蓝图，主理人写 `state.md` + 一条需求 + `tasks.md`，闸门照停，锻工与验官照派。模式与档位写在变更目录的 `state.md` 里，未声明的降档算违规。
 
 成员报 completed 不算完成：主理人会逐条对照 `tasks.md` 勾选与 `wbspec` 计数；推断口径会单独标注请你确认。
 
@@ -77,8 +79,9 @@ openspec/                           本项目自身的规格与变更记录
 ## 命令
 
 ```bash
-wbspec init                  # 建 openspec/ 三目录
-wbspec new <name>            # 建变更
+wbspec init                  # 建 openspec/ 三目录，并生成 AGENTS.md 交接说明
+wbspec new <name>            # 建变更与 state.md 模板
+wbspec resume [--json]       # 在途变更、模式、完成数、下一条任务
 wbspec status <name> --json  # 产物状态 + 任务计数
 wbspec validate <name>       # 结构校验，一次列全问题
 wbspec archive <name>        # 校验 → 备份 → 合并 → 对账单 → 移动
@@ -91,8 +94,8 @@ wbspec archive <name>        # 校验 → 备份 → 合并 → 对账单 → �
 ## 开发
 
 ```bash
-node tests/run.cjs                  # 14 个用例 / 57 条断言
-python3 scripts/validate_expert.py  # 规范一致性，170 项
+node tests/run.cjs                  # 19 个用例 / 83 条断言
+python3 scripts/validate_expert.py  # 规范一致性，188 项
 ```
 
 打包提交：
@@ -105,7 +108,9 @@ mkdir -p dist && zip -r dist/workbuddy-dev-team.zip workbuddy-team -x "*.DS_Stor
 
 只有一个：Node.js >= 18。
 
-没有 Node 时 `wbspec` 以退出码 127 结束并提示降级——按 `references/protocol/protocol.md` 手工执行，归档前的备份与合并后的对账单不可省略。
+不要假设 `wbspec` 有执行位或已进 PATH——市场安装链路可能丢掉执行位。按阶梯调用：`wbspec` → `sh <包>/bin/wbspec` → `node <包>/bin/wbspec.cjs`，任一级成功即继续。三种方式都失败才声明降级，并按 `references/protocol/protocol.md` 手工执行，归档前的备份与合并后的对账单不可省略。
+
+`wbspec init` 会生成 `openspec/AGENTS.md`；`wbspec new` 会生成 `state.md` 模板；有在途变更时先跑 `wbspec resume`。
 
 ## 与 OpenSpec 的关系
 

@@ -18,6 +18,31 @@ const DELTA_MODIFIED = '## MODIFIED Requirements';
 const DELTA_REMOVED = '## REMOVED Requirements';
 const DELTA_RENAMED = '## RENAMED Requirements';
 
+const AGENTS_MD = `# 本项目的规格交付约定
+
+本文件由 \`wbspec init\` 生成，再次执行不会覆盖；可以按项目需要修改。
+
+- 进度真源：\`openspec/changes/<name>/tasks.md\` 的勾选状态，不依据对话记忆
+- 在途变更：运行 \`wbspec resume\`；命令不可用时用 \`sh <包目录>/bin/wbspec\` 或 \`node <包目录>/bin/wbspec.cjs\`
+- 每个变更的 \`state.md\` 记录模式（standard / fast / degraded）、档位与三条已定假设
+- 恢复时先报「已完成 N / 剩余 M」，从第一个未勾选任务继续，不重做已完成任务
+- 不要手工移动归档目录，也不要手工拼接主规格
+`;
+
+function stateTemplate() {
+  return [
+    '# 变更状态',
+    '',
+    'mode: 未声明',
+    '档位: 未声明',
+    '形态: ',
+    '技术栈: ',
+    '验收方式: ',
+    `更新: ${today()}`,
+    '',
+  ].join('\n');
+}
+
 // ---------------------------------------------------------------- 基础工具
 
 function fail(message, code = 1) {
@@ -306,7 +331,15 @@ function ensureRoot() {
 
 function cmdInit() {
   ensureRoot();
+  const agentsPath = path.join(process.cwd(), ROOT, 'AGENTS.md');
+  const wroteAgents = !exists(agentsPath);
+  if (wroteAgents) fs.writeFileSync(agentsPath, AGENTS_MD, 'utf8');
   process.stdout.write(`openspec/ 已就绪（${ROOT}/specs, ${ROOT}/changes, ${ROOT}/changes/archive）\n`);
+  process.stdout.write(
+    wroteAgents
+      ? `已写入交接说明 ${relToCwd(agentsPath)}\n`
+      : `交接说明已存在，未覆盖：${relToCwd(agentsPath)}\n`,
+  );
 }
 
 function cmdNew(name) {
@@ -319,7 +352,9 @@ function cmdNew(name) {
   if (exists(dir)) fail(`wbspec: 变更已存在: ${ROOT}/changes/${name}`, 1);
   ensureDir(dir);
   fs.writeFileSync(path.join(dir, '.openspec.yaml'), `schema: ${SCHEMA_NAME}\ncreated: ${today()}\n`, 'utf8');
+  fs.writeFileSync(path.join(dir, 'state.md'), stateTemplate(), 'utf8');
   process.stdout.write(`已创建变更 ${ROOT}/changes/${name}（schema: ${SCHEMA_NAME}）\n`);
+  process.stdout.write(`已写入状态模板 ${relToCwd(path.join(dir, 'state.md'))}\n`);
 }
 
 function buildStatus(name, schema) {
@@ -358,6 +393,104 @@ function cmdStatus(name, asJson) {
   }
   process.stdout.write(`任务: ${status.tasks.complete}/${status.tasks.total} 完成\n`);
   process.stdout.write(`可进入实现: ${status.isComplete ? '是' : '否'}\n`);
+}
+
+function readMode(dir) {
+  const text = readFileOrNull(path.join(dir, 'state.md'));
+  if (!text) return '未声明';
+  const m = /^mode:[ \t]*(.*)$/m.exec(text);
+  const value = m ? m[1].trim() : '';
+  return value && value !== '未声明' ? value : '未声明';
+}
+
+function firstUncheckedTask(text) {
+  if (!text) return null;
+  for (const line of text.split('\n')) {
+    const m = /^\s*- \[ \]\s*(.+?)\s*$/.exec(line);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+function activeChangeDirs() {
+  const root = path.join(process.cwd(), ROOT, 'changes');
+  if (!isDir(root)) return [];
+  const out = [];
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name === 'archive') continue;
+    const dir = path.join(root, entry.name);
+    if (!exists(path.join(dir, '.openspec.yaml'))) continue;
+    out.push(dir);
+  }
+  return out;
+}
+
+function entryExecutable() {
+  try {
+    return (fs.statSync(path.join(__dirname, 'wbspec')).mode & 0o111) !== 0;
+  } catch {
+    return false;
+  }
+}
+
+function cmdResume(asJson) {
+  const changesRoot = path.join(process.cwd(), ROOT, 'changes');
+  const initialized = isDir(changesRoot);
+  const changes = (initialized ? activeChangeDirs() : [])
+    .map((dir) => {
+      const tasksText = readFileOrNull(path.join(dir, 'tasks.md'));
+      const tasks = tasksText === null ? { complete: 0, total: 0, remaining: 0 } : countTasks(tasksText);
+      let mtime = 0;
+      for (const target of [path.join(dir, 'tasks.md'), path.join(dir, 'state.md'), dir]) {
+        try {
+          mtime = Math.max(mtime, fs.statSync(target).mtimeMs);
+        } catch {
+          // 文件不存在时忽略，继续看下一个
+        }
+      }
+      return {
+        name: path.basename(dir),
+        mode: readMode(dir),
+        tasks,
+        nextTask: firstUncheckedTask(tasksText),
+        updatedAt: mtime ? new Date(mtime).toISOString() : null,
+      };
+    })
+    .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+
+  const tool = {
+    version: VERSION,
+    node: process.version,
+    entry: path.join(__dirname, 'wbspec'),
+    entryExecutable: entryExecutable(),
+    openspecInitialized: initialized,
+  };
+
+  if (asJson) {
+    process.stdout.write(`${JSON.stringify({ tool, changes }, null, 2)}\n`);
+    return;
+  }
+
+  process.stdout.write(
+    `wbspec ${tool.version}｜Node ${tool.node}｜openspec/ ${initialized ? '已初始化' : '未初始化'}\n`,
+  );
+  process.stdout.write(
+    tool.entryExecutable
+      ? `入口: ${tool.entry}（可执行）\n`
+      : `入口不可执行：请用 node ${path.join(__dirname, 'wbspec.cjs')} 调用\n`,
+  );
+  process.stdout.write(`在途变更: ${changes.length}\n`);
+  if (!changes.length) {
+    process.stdout.write('没有在途变更。\n');
+    return;
+  }
+  changes.forEach((change, index) => {
+    const count = change.tasks.total ? `${change.tasks.complete}/${change.tasks.total} 完成` : '无任务清单';
+    process.stdout.write(`\n${index + 1}. ${change.name}  [${change.mode}]  ${count}\n`);
+    const next = change.nextTask || (change.tasks.total ? '全部完成' : '尚未写 tasks.md');
+    process.stdout.write(`   下一条：${next}\n`);
+  });
+  process.stdout.write('\n恢复口令：wbspec resume\n');
 }
 
 function cmdValidate(name) {
@@ -518,8 +651,9 @@ function usage() {
       `wbspec ${VERSION} —— spec-driven 协议的最小实现`,
       '',
       '用法:',
-      '  wbspec init                     初始化 openspec/ 目录',
-      '  wbspec new <name>               创建变更',
+      '  wbspec init                     初始化 openspec/ 目录与交接说明',
+      '  wbspec new <name>               创建变更与状态模板',
+      '  wbspec resume [--json]          查看在途变更与下一条任务',
       '  wbspec status <name> [--json]   查看产物与任务状态',
       '  wbspec validate <name>          结构校验',
       '  wbspec archive <name> [--skip-specs]  归档并合并主规格',
@@ -548,6 +682,8 @@ function main(argv) {
       return cmdInit();
     case 'new':
       return cmdNew(positional[0]);
+    case 'resume':
+      return cmdResume(flags.includes('--json'));
     case 'status':
       return cmdStatus(positional[0], flags.includes('--json'));
     case 'validate':
