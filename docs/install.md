@@ -24,7 +24,7 @@ workbuddy-team/                          ~1.93 MiB
 ├── settings.json
 └── README.md
 
-dist/workbuddy-dev-team.zip              提交用压缩包
+dist/workbuddy-dev-team-<version>.zip    提交用压缩包（文件名带版本号）
 scripts/validate_expert.py               规范一致性自检
 tests/                                   回归测试与夹具（不随包分发）
 ```
@@ -80,19 +80,20 @@ python3 scripts/validate_expert.py
 
 ## 发版规则
 
-每次改动专家包都必须同时更新 `plugin.json` 的 `version` 与 `bin/wbspec.cjs` 的 `VERSION`，两者保持一致，然后重新打包。新功能升 minor，修复升 patch。仓库根目录的 `AGENTS.md` 记录了同样的规则与验证命令。
+每次改动专家包都必须同时更新 `plugin.json` 的 `version` 与 `bin/wbspec.cjs` 的 `VERSION`，两者保持一致，然后重新打包。新功能升 minor，修复升 patch。压缩包文件名由 `plugin.json` 的版本号自动拼出。仓库根目录的 `AGENTS.md` 记录了同样的规则与验证命令。
 
 ## 打包
 
 ```bash
 cd <仓库根目录>
+VERSION=$(node -p "require('./workbuddy-team/.codebuddy-plugin/plugin.json').version")
 rm -rf dist && mkdir -p dist
-zip -r dist/workbuddy-dev-team.zip workbuddy-team -x "*.DS_Store"
+zip -r "dist/workbuddy-dev-team-${VERSION}.zip" workbuddy-team -x "*.DS_Store"
 ```
 
 ## 提交审核
 
-1. 把 `dist/workbuddy-dev-team.zip` 提交到 WorkBuddy 专家市场。
+1. 把 `dist/workbuddy-dev-team-<version>.zip` 提交到 WorkBuddy 专家市场。
 2. 自动校验（格式、字段、文件完整性、一致性）→ 人工审核（内容质量、安全合规、头像合规）→ 上架。
 
 ## 上线前需要手动替换的字段

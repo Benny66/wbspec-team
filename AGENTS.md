@@ -8,14 +8,15 @@
   - `workbuddy-team/.codebuddy-plugin/plugin.json` 的 `version`
   - `workbuddy-team/bin/wbspec.cjs` 的 `VERSION`
 - 新功能升 minor，修复升 patch。当前版本：`1.1.0`。
-- 版本变化后必须重新打包，不要提交或上传旧包：
+- 版本变化后必须重新打包，不要提交或上传旧包。压缩包文件名必须带版本号，版本从 `plugin.json` 读取，不手写：
 
 ```bash
+VERSION=$(node -p "require('./workbuddy-team/.codebuddy-plugin/plugin.json').version")
 rm -rf dist && mkdir -p dist
-zip -r dist/workbuddy-dev-team.zip workbuddy-team -x "*.DS_Store"
+zip -r "dist/workbuddy-dev-team-${VERSION}.zip" workbuddy-team -x "*.DS_Store"
 ```
 
-- `dist/` 被 git 忽略；提审与分发使用最新 zip。
+- `dist/` 被 git 忽略；提审与分发使用最新 zip（如 `dist/workbuddy-dev-team-1.1.0.zip`）。
 
 ## 验证
 
