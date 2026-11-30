@@ -78,6 +78,10 @@ python3 scripts/validate_expert.py
 
 覆盖规范 10.1 的全部一致性约束与 10.2 的清单项，当前 188 项全部通过，包括：`agentName` / 文件名 / frontmatter / `settings.json` 四方一致、头像尺寸与体积、Agent MD 不含 `tools` 字段、`displayDescription.zh` 长度、主理人含「团队协作机制（铁律）」与 `resume` 阶梯、验官支持 `通过（含待人工确认）`、协议资产完整、包内无 `vendor/`。
 
+## 发版规则
+
+每次改动专家包都必须同时更新 `plugin.json` 的 `version` 与 `bin/wbspec.cjs` 的 `VERSION`，两者保持一致，然后重新打包。新功能升 minor，修复升 patch。仓库根目录的 `AGENTS.md` 记录了同样的规则与验证命令。
+
 ## 打包
 
 ```bash
