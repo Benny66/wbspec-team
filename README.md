@@ -102,8 +102,19 @@ python3 scripts/validate_expert.py  # 规范一致性，188 项
 
 ```bash
 VERSION=$(node -p "require('./workbuddy-team/.codebuddy-plugin/plugin.json').version")
-mkdir -p dist && zip -r "dist/workbuddy-dev-team-${VERSION}.zip" workbuddy-team -x "*.DS_Store"
+mkdir -p dist
+rm -f "dist/workbuddy-dev-team-${VERSION}.zip"
+zip -r "dist/workbuddy-dev-team-${VERSION}.zip" workbuddy-team -x "*.DS_Store"
+sh scripts/package-skill.sh
 ```
+
+## 独立技能包
+
+```bash
+sh scripts/package-skill.sh
+```
+
+生成 `dist/workbuddy-spec-pipeline-<version>.zip`，包内自带 `bin/wbspec`；解压到 `~/.codebuddy/skills/` 即可单独使用，不依赖整个专家包。
 
 ## 前置条件
 

@@ -25,6 +25,7 @@ workbuddy-team/                          ~1.93 MiB
 └── README.md
 
 dist/workbuddy-dev-team-<version>.zip    提交用压缩包（文件名带版本号）
+dist/workbuddy-spec-pipeline-<version>.zip  独立技能包（自带 wbspec）
 scripts/validate_expert.py               规范一致性自检
 tests/                                   回归测试与夹具（不随包分发）
 ```
@@ -80,16 +81,22 @@ python3 scripts/validate_expert.py
 
 ## 发版规则
 
-每次改动专家包都必须同时更新 `plugin.json` 的 `version` 与 `bin/wbspec.cjs` 的 `VERSION`，两者保持一致，然后重新打包。新功能升 minor，修复升 patch。压缩包文件名由 `plugin.json` 的版本号自动拼出。仓库根目录的 `AGENTS.md` 记录了同样的规则与验证命令。
+每次改动专家包都必须同时更新 `plugin.json` 的 `version` 与 `bin/wbspec.cjs` 的 `VERSION`，两者保持一致，然后重新打包。新功能升 minor，修复升 patch。专家包与独立技能包都从同一个版本号打包，文件名由 `plugin.json` 的版本号自动拼出。仓库根目录的 `AGENTS.md` 记录了同样的规则与验证命令。
 
 ## 打包
 
 ```bash
 cd <仓库根目录>
 VERSION=$(node -p "require('./workbuddy-team/.codebuddy-plugin/plugin.json').version")
-rm -rf dist && mkdir -p dist
+mkdir -p dist
+rm -f "dist/workbuddy-dev-team-${VERSION}.zip"
 zip -r "dist/workbuddy-dev-team-${VERSION}.zip" workbuddy-team -x "*.DS_Store"
+sh scripts/package-skill.sh
 ```
+
+## 独立技能包
+
+`sh scripts/package-skill.sh` 生成 `dist/workbuddy-spec-pipeline-<version>.zip`。包内根目录为 `workbuddy-spec-pipeline/`，自带 `bin/wbspec`，解压到 `~/.codebuddy/skills/` 即可单独使用，不依赖专家包。
 
 ## 提交审核
 

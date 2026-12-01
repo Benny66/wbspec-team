@@ -7,16 +7,27 @@
 - 每次改动 `workbuddy-team/` 都必须同时更新两处版本号，并保持相等：
   - `workbuddy-team/.codebuddy-plugin/plugin.json` 的 `version`
   - `workbuddy-team/bin/wbspec.cjs` 的 `VERSION`
-- 新功能升 minor，修复升 patch。当前版本：`1.1.0`。
+- 新功能升 minor，修复升 patch。当前版本：`1.1.1`。
 - 版本变化后必须重新打包，不要提交或上传旧包。压缩包文件名必须带版本号，版本从 `plugin.json` 读取，不手写：
 
 ```bash
 VERSION=$(node -p "require('./workbuddy-team/.codebuddy-plugin/plugin.json').version")
-rm -rf dist && mkdir -p dist
+mkdir -p dist
+rm -f "dist/workbuddy-dev-team-${VERSION}.zip"
 zip -r "dist/workbuddy-dev-team-${VERSION}.zip" workbuddy-team -x "*.DS_Store"
 ```
 
-- `dist/` 被 git 忽略；提审与分发使用最新 zip（如 `dist/workbuddy-dev-team-1.1.0.zip`）。
+- `dist/` 被 git 忽略；提审与分发使用最新 zip（如 `dist/workbuddy-dev-team-<version>.zip`）。
+
+## 独立技能包
+
+技能 `workbuddy-spec-pipeline` 可以单独分发，包内自带 `bin/wbspec`，不依赖整个专家包：
+
+```bash
+sh scripts/package-skill.sh
+```
+
+产物是 `dist/workbuddy-spec-pipeline-<version>.zip`，内部根目录为 `workbuddy-spec-pipeline/`；解压到 `~/.codebuddy/skills/` 即可单独使用。
 
 ## 验证
 

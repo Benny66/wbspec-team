@@ -11,17 +11,17 @@ description: |
 
 ## 零、运行环境
 
-专家包自带工具 `wbspec`（`bin/wbspec` + `bin/wbspec.cjs`），只用 Node 标准库，不联网、不安装依赖。**不要假设它有执行位或已进 PATH**：内置市场安装链路可能丢掉执行位。
+`wbspec` 随本技能分发（`bin/wbspec` + `bin/wbspec.cjs`），只用 Node 标准库，不联网、不安装依赖。独立技能包把它放在技能目录下，专家包把它放在插件根目录。**不要假设它有执行位或已进 PATH**：内置市场安装链路可能丢掉执行位。
 
 按以下阶梯调用，任一级成功即继续：
 
 ```bash
 wbspec --version
-sh  <pkg>/bin/wbspec --version
-node <pkg>/bin/wbspec.cjs --version
+sh  <root>/bin/wbspec --version
+node <root>/bin/wbspec.cjs --version
 ```
 
-`<pkg>` 用一行解析：`ls -d ~/.workbuddy/plugins/marketplaces/*/plugins/workbuddy-dev-team | head -1`。三种方式都失败才声明降级；`permission denied` 不是终止条件。
+`<root>` 是工具所在目录：独立技能包用技能目录（通常是 `~/.codebuddy/skills/workbuddy-spec-pipeline`）；作为专家包的一部分安装时用插件根目录，`ls -d ~/.workbuddy/plugins/marketplaces/*/plugins/workbuddy-dev-team | head -1` 解析。三种方式都失败才声明降级；`permission denied` 不是终止条件。
 
 新项目先跑 `wbspec init`（会生成 `openspec/AGENTS.md`）；已有在途变更先跑 `wbspec resume`，不要急着新建。
 
